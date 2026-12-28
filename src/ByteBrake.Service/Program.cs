@@ -1,24 +1,31 @@
 using System.ComponentModel;
+using ByteBrake.Core;
 using ByteBrake.Service;
 
-// Temporary driver test: count packets for three seconds. Packets are only copied, never held.
 try
 {
+    // Packets are only copied, never held, so traffic is not affected.
     using var driver = WinDivertHandle.Open("!loopback", WinDivertLayer.Network, WinDivertFlags.Sniff | WinDivertFlags.ReceiveOnly);
-    Console.WriteLine("WinDivert driver opened. Counting packets for 3 seconds...");
-    using var timer = new Timer(_ => driver.StopReceiving(), null, 3000, Timeout.Infinite);
+
+    bool stopping = false;
+    Console.CancelKeyPress += (_, e) =>
+    {
+        if (stopping)
+            return; // a second Ctrl+C ends the process the usual way
+
+        stopping = e.Cancel = true;
+        driver.StopReceiving();
+    };
+    Console.WriteLine("Showing packets. Press Ctrl+C to stop.");
 
     var buffer = new byte[WinDivertHandle.MaxPacketSize];
-    int sent = 0, received = 0;
-    while (driver.Receive(buffer, out _, out var address))
+    while (!stopping && driver.Receive(buffer, out int length, out var address))
     {
-        if (address.IsOutbound)
-            sent++;
-        else
-            received++;
+        if (PacketHeader.TryParse(buffer.AsSpan(0, length), out var header))
+            Console.WriteLine($"{(address.IsOutbound ? "OUT" : "IN"),-3} {header.Protocol,-6} {header.Source} > {header.Destination} {length} B");
     }
 
-    Console.WriteLine($"Packets sent: {sent}, received: {received}.");
+    Console.WriteLine("Stopped.");
     return 0;
 }
 catch (Win32Exception exception)
