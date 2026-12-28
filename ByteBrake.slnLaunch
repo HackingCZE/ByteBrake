@@ -1,0 +1,15 @@
+[
+  {
+    "Name": "Service + App",
+    "Projects": [
+      {
+        "Path": "src\\ByteBrake.Service\\ByteBrake.Service.csproj",
+        "Action": "Start"
+      },
+      {
+        "Path": "src\\ByteBrake.App\\ByteBrake.App.csproj",
+        "Action": "Start"
+      }
+    ]
+  }
+]

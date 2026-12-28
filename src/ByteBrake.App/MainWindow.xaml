@@ -1,0 +1,4 @@
+<Window x:Class="ByteBrake.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ByteBrake" Width="800" Height="450" />
