@@ -1,0 +1,16 @@
+name: CI
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  # The "Protect main" ruleset requires this check by name. Update the ruleset if you rename it.
+  build-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: dotnet build ByteBrake.slnx
+      - run: dotnet test --solution ByteBrake.slnx --no-build
