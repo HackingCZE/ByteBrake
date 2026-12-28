@@ -1,5 +1,8 @@
 using System.ComponentModel;
+using System.Net;
+using System.Net.Sockets;
 using System.Runtime.InteropServices;
+using ByteBrake.Core;
 using Microsoft.Win32.SafeHandles;
 
 namespace ByteBrake.Service;
@@ -12,6 +15,12 @@ internal enum WinDivertLayer
     Flow = 2,
 }
 
+internal enum WinDivertEvent : byte
+{
+    FlowEstablished = 1,
+    FlowDeleted = 2,
+}
+
 [Flags]
 internal enum WinDivertFlags : ulong
 {
@@ -21,7 +30,7 @@ internal enum WinDivertFlags : ulong
     ReceiveOnly = 0x4,
 }
 
-/// <summary>Describes a received packet. Pass it back unchanged when sending the packet on.</summary>
+/// <summary>Describes a received packet or flow event. Pass it back unchanged when sending a packet on.</summary>
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct WinDivertAddress
 {
@@ -30,9 +39,32 @@ internal unsafe struct WinDivertAddress
     private uint _reserved;
     private fixed byte _layerData[64];
 
+    public readonly WinDivertEvent Event => (WinDivertEvent)(byte)(_bits >> 8);
     public readonly bool IsOutbound => (_bits & (1u << 17)) != 0;
     public readonly bool IsLoopback => (_bits & (1u << 18)) != 0;
     public readonly bool IsIPv6 => (_bits & (1u << 20)) != 0;
+
+    /// <summary>Reads WINDIVERT_DATA_FLOW. Only valid for events from <see cref="WinDivertLayer.Flow"/>.</summary>
+    public readonly (Flow Flow, int ProcessId) ReadFlow()
+    {
+        fixed (byte* start = _layerData)
+        {
+            var data = new ReadOnlySpan<byte>(start, 64);
+            var local = new IPEndPoint(ReadAddress(data[20..36]), MemoryMarshal.Read<ushort>(data[52..]));
+            var remote = new IPEndPoint(ReadAddress(data[36..52]), MemoryMarshal.Read<ushort>(data[54..]));
+            return (new((ProtocolType)data[56], local, remote), MemoryMarshal.Read<int>(data[16..]));
+        }
+    }
+
+    // WinDivert stores an address as one 128-bit number, so its bytes are in reverse order.
+    private static IPAddress ReadAddress(ReadOnlySpan<byte> bytes)
+    {
+        Span<byte> reversed = stackalloc byte[16];
+        bytes.CopyTo(reversed);
+        reversed.Reverse();
+        var address = new IPAddress(reversed);
+        return address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
+    }
 }
 
 internal sealed partial class WinDivertHandle : SafeHandleZeroOrMinusOneIsInvalid

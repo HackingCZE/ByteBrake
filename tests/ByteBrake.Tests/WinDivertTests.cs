@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using System.Net;
+using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using ByteBrake.Service;
@@ -26,6 +28,26 @@ public class WinDivertTests
         var address = MemoryMarshal.Read<WinDivertAddress>(bytes);
 
         Assert.Equal((outbound, loopback, ipv6), (address.IsOutbound, address.IsLoopback, address.IsIPv6));
+    }
+
+    [Theory]
+    [InlineData("04030201FFFF00000000000000000000", "1.2.3.4")]
+    [InlineData("0100000000000000" + "00000000B80D0120", "2001:db8::1")]
+    public void AddressReadsFlow(string addressBytes, string expectedAddress)
+    {
+        var bytes = new byte[80];
+        bytes[9] = 1; // event
+        bytes[32] = 10; // process ID
+        Convert.FromHexString(addressBytes).CopyTo(bytes, 36); // local address
+        Convert.FromHexString(addressBytes).CopyTo(bytes, 52); // remote address
+        Convert.FromHexString("50C3BB01").CopyTo(bytes, 68); // ports 50000 and 443
+        bytes[72] = 6; // TCP
+
+        var address = MemoryMarshal.Read<WinDivertAddress>(bytes);
+
+        var ip = IPAddress.Parse(expectedAddress);
+        Assert.Equal(WinDivertEvent.FlowEstablished, address.Event);
+        Assert.Equal((new(ProtocolType.Tcp, new(ip, 50000), new(ip, 443)), 10), address.ReadFlow());
     }
 
     [Theory]
