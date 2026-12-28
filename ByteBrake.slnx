@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ByteBrake.App/ByteBrake.App.csproj" />
+    <Project Path="src/ByteBrake.Contracts/ByteBrake.Contracts.csproj" />
+    <Project Path="src/ByteBrake.Core/ByteBrake.Core.csproj" />
+    <Project Path="src/ByteBrake.Service/ByteBrake.Service.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ByteBrake.Tests/ByteBrake.Tests.csproj" />
+  </Folder>
+</Solution>
